@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-2">
+        <div>
+            <h2 class="text-primary fw-bold mb-0">
+                <i class="bi bi-shield-lock-fill me-2"></i> Registro de Auditoría
+            </h2>
+            <p class="text-muted small mb-0">Historial de movimientos y cambios en el sistema.</p>
+        </div>
+        <div>
+            <a href="{{ url_for('main.index') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left"></i> Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4 bg-light">
+        <div class="card-body py-3">
+            <form action="{{ url_for('admin.auditorias') }}" method="GET" class="row g-3 align-items-end">
+                
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-secondary">Plaza del Editor (Usuario):</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-person-gear"></i></span>
+                        <input type="number" name="plaza_auditor" class="form-control" 
+                               value="{{ request.args.get('plaza_auditor', '') }}" placeholder="Ej. 12345">
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-secondary">ID Afectado (Plaza Empleado):</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-person-badge"></i></span>
+                        <input type="text" name="id_afectado" class="form-control" 
+                               value="{{ request.args.get('id_afectado', '') }}" placeholder="ID Registro">
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-secondary">Fecha Específica:</label>
+                    <input type="date" name="fecha" class="form-control" value="{{ request.args.get('fecha', '') }}">
+                </div>
+
+                <div class="col-md-3 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search"></i> Buscar
+                    </button>
+                    <a href="{{ url_for('admin.auditorias') }}" class="btn btn-outline-secondary" title="Limpiar Filtros">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0 align-middle">
+                    <thead class="table-dark text-uppercase small">
+                        <tr>
+                            <th scope="col" class="py-3 ps-3">Fecha / Hora</th>
+                            <th scope="col" class="py-3">Usuario Responsable</th>
+                            <th scope="col" class="py-3 text-center">Acción</th>
+                            <th scope="col" class="py-3">Detalle Afectado</th>
+                            <th scope="col" class="py-3">Cambio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if auditorias %}
+                            {% for log in auditorias %}
+                            <tr>
+                                <td class="ps-3 text-nowrap">
+                                    <div class="fw-bold text-dark">{{ log.fecha_modificacion }}</div>
+                                    <small class="text-muted">{{ log.hora_modificacion }}</small>
+                                </td>
+
+                                <td>
+                                    {% if log.plaza_editor %}
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar-small me-2 bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width:30px; height:30px; font-size:12px;">
+                                                <i class="bi bi-person-fill"></i>
+                                            </div>
+                                            <div>
+                                                <div class="fw-bold" style="font-size: 0.95rem;">{{ log.nombre_editor }}</div>
+                                                <span class="badge bg-light text-dark border">Plaza: {{ log.plaza_editor }}</span>
+                                            </div>
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted fst-italic">Usuario Desconocido o Sistema</span>
+                                    {% endif %}
+                                </td>
+
+                                <td class="text-center">
+                                    {% if 'INSERT' in log.accion %}
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success px-3 py-2">
+                                            <i class="bi bi-plus-circle me-1"></i> CREACIÓN
+                                        </span>
+                                    {% elif 'UPDATE' in log.accion %}
+                                        <span class="badge bg-warning bg-opacity-10 text-warning border border-warning px-3 py-2">
+                                            <i class="bi bi-pencil me-1"></i> EDICIÓN
+                                        </span>
+                                    {% elif 'DELETE' in log.accion %}
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger px-3 py-2">
+                                            <i class="bi bi-trash me-1"></i> ELIMINACIÓN
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">{{ log.accion }}</span>
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    <div class="small">
+                                        <span class="text-muted fw-bold">TABLA:</span> 
+                                        <span class="text-uppercase text-primary">{{ log.tabla_afectada }}</span>
+                                    </div>
+                                    <div class="small mt-1">
+                                        <span class="text-muted fw-bold">ID REGISTRO:</span> 
+                                        <span class="font-monospace bg-light px-1 rounded border">{{ log.id_registro_afectado }}</span>
+                                    </div>
+                                </td>
+
+                                <td>
+                                    {% if 'UPDATE' in log.accion %}
+                                        <div class="small">
+                                            <span class="text-muted fw-bold">ANTERIOR:</span> 
+                                            <span class="text-danger">{{ log.dato_anterior }}</span>
+                                        </div>
+                                        <div class="small mt-1">
+                                            <span class="text-muted fw-bold">NUEVO:</span> 
+                                            <span class="text-success">{{ log.dato_modificado }}</span>
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted">---</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-5 text-muted">
+                                    <i class="bi bi-search display-6 mb-3 d-block text-secondary"></i>
+                                    No se encontraron registros de auditoría con estos criterios.
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer bg-white small text-muted text-end">
+            Mostrando los últimos registros encontrados (Máx 200 por consulta).
+        </div>
+    </div>
+</div>
+{% endblock %}

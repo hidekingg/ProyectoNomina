@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Reporte Final - UNACH</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=League+Gothic&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/unachlogo.png') }}">
+    <style>
+        body { font-family: Arial, sans-serif; font-size: 11px; color: #000; }
+        h2 { font-family: 'League Gothic', sans-serif; letter-spacing: 1px; font-size: 20px; margin: 0; }
+        h4 { font-size: 14px; margin: 0; }
+        
+        @media print {
+            @page { size: letter; margin: 0.8cm; }
+            .no-imprimir { display: none !important; }
+            .salto-pagina { page-break-after: always; }
+            table { width: 100%; border-collapse: collapse; font-size: 9px; }
+            th, td { border: 1px solid #000 !important; padding: 2px 4px !important; }
+            tr { page-break-inside: avoid; }
+            body { padding: 0; margin: 0; }
+            
+            .badge-asistencia-gray {
+                background-color: #d6d6d6 !important;
+                color: #000 !important;
+                border: 1px solid #666 !important;
+                -webkit-print-color-adjust: exact; 
+                print-color-adjust: exact;
+            }
+        }
+
+        .badge-print { 
+            font-weight: bold; 
+            border: 1px solid #999; 
+            padding: 0px 2px; 
+            margin-right: 2px; 
+            display: inline-block;
+            font-size: 8px;
+            border-radius: 2px;
+        }
+
+        .firma-container {
+            border: none !important;
+            padding-top: 40px !important;
+            padding-bottom: 10px !important;
+            text-align: center;
+        }
+        
+        tfoot { display: table-row-group; }
+    </style>
+</head>
+<body class="p-4">
+
+    {% if capturista_error %}
+    <div class="no-imprimir mb-3 p-4 bg-danger text-white shadow rounded d-flex justify-content-between align-items-center">
+        <div>
+            <h3 class="fw-bold mb-2">❌ ERROR FATAL: USUARIO NO ENCONTRADO</h3>
+            <div class="fs-5">
+                El ID de usuario <strong>"{{ capturista }}"</strong> no existe en la base de datos.<br>
+                Por seguridad, <strong>no se guardó ningún registro.</strong>
+            </div>
+        </div>
+        <div>
+            <a href="/" class="btn btn-light text-danger fw-bold btn-lg">⬅ Volver al Inicio</a>
+        </div>
+    </div>
+
+    {% elif total_ignorados > 0 %}
+    <div class="no-imprimir mb-3 p-2 bg-warning bg-opacity-25 shadow-sm rounded border-start border-4 border-warning d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="text-dark fw-bold mb-0">⚠️ ADVERTENCIA: CARGA PARCIAL</h5>
+            <small class="text-dark">
+                Guardados: <strong>{{ total_guardados }}</strong> | 
+                <span class="text-danger fw-bold">Ignorados/Errores: {{ total_ignorados }}</span> | 
+                Capturista: <strong>{{ capturista }}</strong>
+            </small>
+            <div class="text-muted small mt-1">Algunas plazas no existen en la BD y fueron omitidas del reporte impreso.</div>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/" class="btn btn-sm btn-outline-secondary">⬅ Volver</a>
+            <button onclick="window.print()" class="btn btn-sm btn-warning fw-bold px-3">🖨️ IMPRIMIR REPORTES VALIDOS</button>
+        </div>
+    </div>
+
+    {% else %}
+    <div class="no-imprimir mb-3 p-2 bg-white shadow-sm rounded border-start border-4 border-success d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="text-success fw-bold mb-0">✅ PROCESO COMPLETADO CON ÉXITO</h5>
+            <small class="text-muted">
+                Guardados: <strong>{{ total_guardados }}</strong> | 
+                Ignorados: <strong>0</strong> | 
+                Capturista: <strong>{{ capturista }}</strong>
+            </small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/" class="btn btn-sm btn-outline-secondary">⬅ Volver</a>
+            <button onclick="window.print()" class="btn btn-sm btn-primary fw-bold px-3">🖨️ IMPRIMIR</button>
+        </div>
+    </div>
+    {% endif %}
+
+
+    {% if not capturista_error and reportes %}
+        {% for reporte in reportes %}
+        <div class="mb-0 salto-pagina">
+            <div class="border-bottom border-dark pb-1 mb-1 d-flex justify-content-between align-items-end">
+                <div>
+                    <h2 class="text-dark">REPORTE DE INCIDENCIAS</h2>
+                    <div style="font-size: 10px;"><strong>Dep:</strong> {{ reporte.dependencia }}</div>
+                    <div style="font-size: 10px;"><strong>Per:</strong> {{ reporte.periodo }}</div>
+                </div>
+                <img src="{{ url_for('static', filename='img/unachlogo.png') }}" style="width: 60px; filter: grayscale(100%);">
+            </div>
+
+            <table class="table table-bordered table-sm mb-0">
+                <thead class="table-light">
+                    <tr class="text-center align-middle bg-light">
+                        <th style="width: 7%">PLAZA</th>
+                        <th style="width: 28%">NOMBRE / CATEGORÍA</th>
+                        <th style="width: 45%">DETALLE INCIDENCIAS</th>
+                        <th style="width: 20%">OBSERVACIONES</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for emp in reporte.empleados %}
+                    <tr>
+                        <td class="text-center fw-bold align-middle">{{ emp.plaza }}</td>
+                        <td class="align-middle py-1">
+                            <div class="fw-bold">{{ emp.nombre }}</div>
+                            <div class="text-muted fst-italic" style="font-size: 8px;">{{ emp.categoria }}</div>
+                        </td>
+                        <td class="align-middle py-1">
+                            {% for dia in emp.detalle_dias %}
+                                {% if dia.valor != '-' and dia.valor != '' and dia.valor != 'A' %}
+                                    <span class="badge-print">
+                                        {{ dia.valor }} <span style="font-weight:normal; font-size:7px;">(D{{ dia.dia }})</span>
+                                    </span>
+                                {% endif %}
+                            {% endfor %}
+
+                            {% if emp.total_asistencias > 0 %}
+                                <span class="badge-print badge-asistencia-gray">
+                                    A: {{ emp.total_asistencias }}
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="align-middle" style="font-size: 8px;">{{ emp.observaciones }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+                <tfoot>
+                    <tr>
+                        <td colspan="4" class="firma-container">
+                            <div style="width: 250px; margin: 0 auto; page-break-inside: avoid;">
+                                <div style="border-top: 1px solid #000; padding-top: 2px;">
+                                    <strong>FIRMA DE CONFORMIDAD</strong><br>
+                                    <small class="text-muted">Jefe de Área / Responsable</small>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% endfor %}
+    {% endif %}
+
+</body>
+</html>

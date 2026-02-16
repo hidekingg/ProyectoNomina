@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="text-primary fw-bold">{{ titulo }}</h3>
+        <button class="btn btn-success"><i class="bi bi-plus-lg"></i> Nuevo Registro</button>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            {% for col in columnas %}
+                            <th>{{ col }}</th>
+                            {% endfor %}
+                            <th class="text-end pe-3">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if datos %}
+                            {% for fila in datos %}
+                            <tr>
+                                </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="{{ columnas|length + 1 }}" class="text-center py-5 text-muted">
+                                    <i class="bi bi-cone-striped display-4 text-warning mb-2"></i><br>
+                                    <strong class="d-block text-dark">Módulo en Construcción</strong>
+                                    <small>Próximamente podrás administrar estos datos aquí.</small>
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

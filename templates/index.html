@@ -1,0 +1,345 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    /* Colores personalizados */
+    .bg-orange { background-color: #fd7e14 !important; color: white !important; }
+    .text-orange { color: #fd7e14 !important; }
+    .border-orange { border-color: #fd7e14 !important; }
+    
+    .bg-asistencia { background-color: #e9ecef !important; color: #6c757d !important; border: 1px solid #dee2e6 !important; }
+    .text-asistencia { color: #adb5bd !important; }
+
+    /* CLASE NUEVA: Badges más grandes y legibles */
+    .badge-lg {
+        font-size: 0.95rem !important; /* Texto más grande */
+        padding: 0.6em 0.8em !important; /* Más relleno */
+        font-weight: 700 !important;
+        box-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+    }
+    .badge-lg span {
+        font-size: 0.75em !important; /* El día un poco más pequeño pero legible */
+        opacity: 0.9 !important;
+        margin-left: 4px;
+        padding-left: 4px;
+        border-left: 1px solid rgba(255,255,255,0.4);
+    }
+</style>
+
+<div class="card shadow border-0">
+    <div class="card-header bg-white border-bottom">
+        <h4 class="text-primary mb-0"><i class="bi bi-file-earmark-spreadsheet-fill me-2"></i> Captura Masiva de Incidencias (Lote)</h4>
+    </div>
+    <div class="card-body">
+        
+        {% if not reportes %}
+        <div class="text-center py-5">
+            <div class="mb-3">
+                <i class="bi bi-cloud-arrow-up display-1 text-muted opacity-25"></i>
+            </div>
+            <h5 class="text-muted">Carga tus archivos PDF o Excel aquí</h5>
+            <p class="text-small text-muted mb-4">El sistema procesará la nómina y detectará incidencias automáticamente.</p>
+            
+            <form action="/" method="post" enctype="multipart/form-data" class="d-inline-block">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <div class="input-group input-group-lg shadow-sm">
+                    <input id="inputFile" class="form-control" type="file" name="archivo" accept=".xlsx, .pdf" multiple required>
+                    <button type="button" class="btn btn-outline-danger" onclick="document.getElementById('inputFile').value = ''" title="Limpiar">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                    <button type="submit" class="btn btn-primary fw-bold px-4">
+                        PROCESAR <i class="bi bi-gear-wide-connected ms-2"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        {% else %}
+            <div class="d-flex justify-content-between align-items-center mb-4 p-3 bg-light rounded border">
+                <div class="d-flex align-items-center">
+                    <div class="spinner-grow text-warning me-2" role="status" style="width: 1rem; height: 1rem;"></div>
+                    <div>
+                        <h5 class="mb-0 fw-bold text-dark">⚠ VISTA PREVIA</h5>
+                        <small class="text-muted">Revisa los datos antes de guardarlos en la base de datos.</small>
+                    </div>
+                </div>
+                
+                <div class="d-flex gap-2">
+                    <a href="/" class="btn btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Cancelar
+                    </a>
+                    
+                    <form id="formFinal" action="{{ url_for('main.guardar_confirmado') }}" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="datos_reportes" id="jsonFinal">
+                        <button type="button" onclick="confirmarGuardado()" class="btn btn-success fw-bold shadow-sm">
+                            <i class="bi bi-check-circle-fill me-2"></i> CONFIRMAR Y GUARDAR
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <script>
+                try {
+                    window.GLOBAL_DATA = {{ reportes | tojson | safe }};
+                } catch(e) { console.error("Error carga datos:", e); }
+            </script>
+
+            {% for reporte in reportes %}
+                {% set idx_reporte = loop.index0 %}
+                
+                {% if not reporte.error %}
+                <div class="card mb-4 border shadow-sm">
+                    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="mb-0 fw-bold">{{ reporte.dependencia }}</h6>
+                            <small class="text-white-50">{{ reporte.periodo }}</small>
+                        </div>
+                        <span class="badge bg-secondary"><i class="bi bi-file-earmark-text"></i> {{ reporte.archivo }}</span>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm mb-0 align-middle" style="font-size: 0.9rem;">
+                            <thead class="table-light text-center">
+                                <tr>
+                                    <th style="width:10%">PLAZA</th>
+                                    <th style="width:30%">EMPLEADO</th>
+                                    <th style="width:30%">INCIDENCIAS DETECTADAS</th>
+                                    <th style="width:20%">OBSERVACIONES</th>
+                                    <th style="width:10%">EDITAR</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for emp in reporte.empleados %}
+                                {% set idx_empleado = loop.index0 %}
+                                <tr id="fila-{{ idx_reporte }}-{{ idx_empleado }}">
+                                    <td class="text-center fw-bold text-secondary">{{ emp.plaza }}</td>
+                                    <td>
+                                        <div class="fw-bold text-dark">{{ emp.nombre }}</div>
+                                        <small class="text-muted fst-italic">{{ emp.categoria }}</small>
+                                    </td>
+                                    <td>
+                                        <div class="resumen-visual d-flex flex-wrap gap-2 align-items-center">
+                                            {% for dia in emp.detalle_dias %}
+                                                {% if dia.valor != '-' and dia.valor != '' and dia.valor != 'A' %}
+                                                    <span class="badge badge-lg
+                                                        {% if dia.valor in ['F','NFS','NFE','FT'] %}bg-danger
+                                                        {% elif dia.valor == 'R' %}bg-warning text-dark
+                                                        {% elif dia.valor in ['PA','VC'] %}bg-success
+                                                        {% elif dia.valor == 'PE' %}bg-orange
+                                                        {% else %}bg-primary{% endif %}">
+                                                        {{ dia.valor }} <span>D{{ dia.dia }}</span>
+                                                    </span>
+                                                {% endif %}
+                                            {% endfor %}
+                                            
+                                            {% if emp.total_asistencias > 0 %}
+                                                <span class="badge bg-light text-secondary border fw-normal p-2">
+                                                    Asistencias: <strong>{{ emp.total_asistencias }}</strong>
+                                                </span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="obs-cell small text-muted border-start bg-light">
+                                        {{ emp.observaciones }}
+                                    </td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-outline-primary border-0" 
+                                                onclick="prepararEdicion(this)"
+                                                data-ridx="{{ idx_reporte }}"
+                                                data-eidx="{{ idx_empleado }}">
+                                            <i class="bi bi-pencil-square fs-5"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% else %}
+                    <div class="alert alert-danger shadow-sm">
+                        <h5 class="alert-heading"><i class="bi bi-exclamation-triangle-fill"></i> Error en archivo: {{ reporte.archivo }}</h5>
+                        <p class="mb-0">{{ reporte.error }}</p>
+                    </div>
+                {% endif %}
+            {% endfor %}
+
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditor" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-pencil-square me-2"></i> Editar Incidencias</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body bg-light">
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-body py-2 d-flex justify-content-between align-items-center">
+                        <div>
+                            <small class="text-uppercase text-muted fw-bold">Empleado</small>
+                            <div class="fs-5 fw-bold text-dark" id="modalNombreEmpleado"></div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-light text-dark border fs-6 me-2" id="modalPlaza"></span>
+                            <span class="badge bg-info text-dark" id="modalCategoria"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold text-muted ms-1 mb-2">Detalle por día:</h6>
+                <div class="d-flex flex-wrap gap-2 justify-content-start" id="contenedorDias">
+                    </div>
+                
+                <hr>
+                
+                <div class="mb-2">
+                    <label class="form-label fw-bold">Observaciones Generales:</label>
+                    <input type="text" id="modalObservaciones" class="form-control" placeholder="Escribe alguna nota...">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success fw-bold px-4" onclick="guardarEdicion()">
+                    <i class="bi bi-save me-2"></i> GUARDAR CAMBIOS
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const CODIGOS = {{ codigos | tojson | safe }};
+    let currentReporteIdx = null;
+    let currentEmpleadoIdx = null;
+    let modalInstance = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        modalInstance = new bootstrap.Modal(document.getElementById('modalEditor'));
+    });
+
+    function prepararEdicion(btn) {
+        const rIdx = parseInt(btn.getAttribute('data-ridx'));
+        const eIdx = parseInt(btn.getAttribute('data-eidx'));
+        abrirEditor(rIdx, eIdx);
+    }
+
+    function abrirEditor(reporteIdx, empleadoIdx) {
+        if (!window.GLOBAL_DATA || !window.GLOBAL_DATA[reporteIdx]) return;
+        let empleado = window.GLOBAL_DATA[reporteIdx].empleados[empleadoIdx];
+        
+        currentReporteIdx = reporteIdx;
+        currentEmpleadoIdx = empleadoIdx;
+
+        document.getElementById('modalNombreEmpleado').innerText = empleado.nombre;
+        document.getElementById('modalPlaza').innerText = "PLAZA: " + empleado.plaza;
+        document.getElementById('modalCategoria').innerText = empleado.categoria;
+        document.getElementById('modalObservaciones').value = empleado.observaciones || '';
+
+        let contenedor = document.getElementById('contenedorDias');
+        contenedor.innerHTML = '';
+
+        empleado.detalle_dias.forEach(dia => {
+            let div = document.createElement('div');
+            div.className = 'card shadow-sm border-0';
+            div.style.width = '85px'; 
+            
+            let opciones = `<option value="A" ${dia.valor=='A'?'selected':''}>A</option>
+                            <option value="-" ${dia.valor=='-'?'selected':''}>-</option>`;
+            
+            for (const [key, label] of Object.entries(CODIGOS)) {
+                if (key !== 'A') {
+                    let selected = (dia.valor === key) ? 'selected' : '';
+                    opciones += `<option value="${key}" ${selected} title="${label}">${key}</option>`;
+                }
+            }
+
+            div.innerHTML = `
+                <div class="card-header p-1 text-center small bg-light fw-bold border-bottom-0">D${dia.dia}</div>
+                <div class="card-body p-1">
+                    <select class="form-select form-select-sm text-center fw-bold p-0 ${getColorClass(dia.valor)}" 
+                            style="font-size:0.85rem;"
+                            onchange="this.className='form-select form-select-sm text-center fw-bold p-0 '+getColorClass(this.value)"
+                            data-dia="${dia.dia}">
+                        ${opciones}
+                    </select>
+                </div>
+            `;
+            contenedor.appendChild(div);
+        });
+        modalInstance.show();
+    }
+
+    function getColorClass(val) {
+        if (['F', 'NFS', 'NFE', 'FT'].includes(val)) return 'text-danger border-danger';
+        if (val === 'R') return 'text-warning border-warning';
+        if (['PA', 'VC'].includes(val)) return 'text-success border-success';
+        if (val === 'PE') return 'text-orange border-orange';
+        if (val === 'A') return 'text-asistencia border-secondary';
+        if (val === '-' || val === '') return 'text-muted';
+        return 'text-primary border-primary';
+    }
+
+    function guardarEdicion() {
+        let selects = document.querySelectorAll('#contenedorDias select');
+        let obsNueva = document.getElementById('modalObservaciones').value;
+        let empleado = window.GLOBAL_DATA[currentReporteIdx].empleados[currentEmpleadoIdx];
+        
+        selects.forEach(sel => {
+            let diaNum = sel.getAttribute('data-dia');
+            let diaObj = empleado.detalle_dias.find(d => String(d.dia) === String(diaNum));
+            if (diaObj) diaObj.valor = sel.value;
+        });
+        empleado.observaciones = obsNueva;
+        
+        // RECALCULAR ASISTENCIAS
+        let nuevasAsistencias = 0;
+        empleado.detalle_dias.forEach(d => { if(d.valor === 'A') nuevasAsistencias++; });
+        empleado.total_asistencias = nuevasAsistencias;
+
+        actualizarFilaVisual(currentReporteIdx, currentEmpleadoIdx, empleado);
+        modalInstance.hide();
+    }
+
+    function actualizarFilaVisual(rIdx, eIdx, emp) {
+        let fila = document.getElementById('fila-' + rIdx + '-' + eIdx);
+        if(!fila) return;
+        
+        let celdaRes = fila.querySelector('.resumen-visual');
+        let html = '';
+        
+        // 1. Mostrar Incidencias (NO 'A', NO vacíos)
+        emp.detalle_dias.forEach(d => {
+            if (d.valor !== 'A' && d.valor !== '-' && d.valor !== '') {
+                let color = 'bg-primary'; 
+                if (['F', 'NFS', 'NFE', 'FT'].includes(d.valor)) color = 'bg-danger';
+                else if (d.valor === 'R') color = 'bg-warning text-dark';
+                else if (['PA', 'VC'].includes(d.valor)) color = 'bg-success';
+                else if (d.valor === 'PE') color = 'bg-orange';
+                
+                // Usamos la nueva clase badge-lg
+                html += `<span class="badge badge-lg ${color} me-1">${d.valor} <span>D${d.dia}</span></span>`;
+            }
+        });
+
+        // 2. Mostrar Total Asistencias
+        if (emp.total_asistencias > 0) {
+            html += `<span class="badge bg-light text-secondary border fw-normal p-2 ms-1">Asistencias: <strong>${emp.total_asistencias}</strong></span>`;
+        }
+
+        celdaRes.innerHTML = html;
+        fila.querySelector('.obs-cell').innerText = emp.observaciones;
+    }
+
+    function confirmarGuardado() {
+        document.getElementById('jsonFinal').value = JSON.stringify(window.GLOBAL_DATA);
+        document.getElementById('formFinal').submit();
+    }
+</script>
+{% endblock %}

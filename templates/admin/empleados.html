@@ -1,0 +1,322 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-2">
+        <div>
+            <h2 class="text-primary fw-bold mb-0"><i class="bi bi-people-fill me-2"></i> Catálogo de Empleados</h2>
+            <p class="text-muted small mb-0">Gestión completa de la plantilla laboral.</p>
+        </div>
+        <div>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNuevo">
+                <i class="bi bi-person-plus-fill"></i> Nuevo Empleado
+            </button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4 bg-light">
+        <div class="card-body py-3">
+            <form action="{{ url_for('admin.empleados') }}" method="GET" class="row g-2 align-items-center">
+                <div class="col-auto"><label class="fw-bold text-secondary">Buscar:</label></div>
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                        <input type="text" name="buscar" class="form-control" placeholder="Plaza, Nombre o Apellido..." value="{{ request.args.get('buscar', '') }}">
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary">Filtrar</button>
+                    {% if request.args.get('buscar') %}
+                        <a href="{{ url_for('admin.empleados') }}" class="btn btn-outline-secondary">Limpiar</a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark small text-uppercase">
+                        <tr>
+                            <th class="ps-3">Plaza</th>
+                            <th>Nombre Completo</th>
+                            <th>Info Laboral</th>
+                            <th>Contratación</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-end pe-3">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if empleados %}
+                            {% for emp in empleados %}
+                            <tr class="{{ 'table-secondary opacity-75' if emp.bandera == 0 else '' }}">
+                                <td class="ps-3 fw-bold font-monospace text-primary">{{ emp.id_plaza }}</td>
+                                <td>
+                                    <div class="fw-bold">{{ emp.nombre }} {{ emp.paterno }}</div>
+                                    <div class="small text-muted">{{ emp.materno or '' }}</div>
+                                </td>
+                                <td>
+                                    <div class="small"><i class="bi bi-building me-1"></i> {{ emp.dep_nombre or 'Sin Dep.' }}</div>
+                                    <div class="small text-muted"><i class="bi bi-tag me-1"></i> {{ emp.cat_nombre or 'Sin Cat.' }}</div>
+                                </td>
+                                <td class="small">
+                                    <i class="bi bi-calendar-check me-1 text-secondary"></i>
+                                    {{ emp.fecha_contratacion if emp.fecha_contratacion else '---' }}
+                                </td>
+                                <td class="text-center">
+                                    {% if emp.bandera == 1 %}
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success">ACTIVO</span>
+                                    {% else %}
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger">BAJA</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end pe-3">
+                                    <button class="btn btn-sm btn-outline-primary me-1" onclick='abrirEditar({{ emp | tojson }})' title="Editar Datos Completos">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    
+                                    <form action="{{ url_for('admin.empleados') }}" method="POST" class="d-inline" onsubmit="return confirm('¿Seguro de cambiar el estado?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        
+                                        <input type="hidden" name="accion_form" value="cambiar_estado">
+                                        <input type="hidden" name="plaza" value="{{ emp.id_plaza }}">
+                                        {% if emp.bandera == 1 %}
+                                            <input type="hidden" name="nuevo_estado" value="0">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Dar de Baja"><i class="bi bi-person-slash"></i></button>
+                                        {% else %}
+                                            <input type="hidden" name="nuevo_estado" value="1">
+                                            <button type="submit" class="btn btn-sm btn-outline-success" title="Reactivar"><i class="bi bi-person-check"></i></button>
+                                        {% endif %}
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr><td colspan="6" class="text-center py-4 text-muted">No se encontraron empleados.</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalNuevo" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <form action="{{ url_for('admin.empleados') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <input type="hidden" name="accion_form" value="crear">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2"></i> Nuevo Empleado</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12"><h6 class="text-success border-bottom pb-2">Información Laboral</h6></div>
+                        
+                        <div class="col-md-2">
+                            <label class="form-label fw-bold">Plaza *</label>
+                            <input type="number" name="plaza" class="form-control" required placeholder="Ej. 1234">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Nombre *</label>
+                            <input type="text" name="nombre" class="form-control text-uppercase" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Paterno *</label>
+                            <input type="text" name="paterno" class="form-control text-uppercase" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Materno</label>
+                            <input type="text" name="materno" class="form-control text-uppercase">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Dependencia</label>
+                            <select name="dependencia" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for d in dependencias %}<option value="{{ d.id_dependencia }}">{{ d.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Categoría</label>
+                            <select name="categoria" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for c in categorias %}<option value="{{ c.id_categoria }}">{{ c.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Turno</label>
+                            <select name="turno" class="form-select">
+                                <option value="">-- --</option>
+                                <option value="MATUTINO">MATUTINO</option>
+                                <option value="VESPERTINO">VESPERTINO</option>
+                                <option value="MIXTO">MIXTO</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-bold text-success">F. Contratación</label>
+                            <input type="date" name="fecha_contratacion" class="form-control">
+                        </div>
+
+                        <div class="col-12 mt-4"><h6 class="text-success border-bottom pb-2">Domicilio</h6></div>
+                        <div class="col-md-4"><label class="form-label">Calle</label><input type="text" name="calle" class="form-control text-uppercase"></div>
+                        <div class="col-md-2"><label class="form-label">Num. Ext</label><input type="text" name="num_ext" class="form-control"></div>
+                        <div class="col-md-2"><label class="form-label">Num. Int</label><input type="text" name="num_int" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label">Colonia</label><input type="text" name="colonia" class="form-control text-uppercase"></div>
+                        <div class="col-md-2"><label class="form-label">C.P.</label><input type="text" name="cp" class="form-control"></div>
+                        <div class="col-md-5">
+                            <label class="form-label">Estado</label>
+                            <select name="id_estado" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for e in estados %}<option value="{{ e.id_estado }}">{{ e.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">Municipio</label>
+                            <select name="id_municipio" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for m in municipios %}<option value="{{ m.id_municipio }}">{{ m.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar Registro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalEditar" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <form action="{{ url_for('admin.empleados') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <input type="hidden" name="accion_form" value="editar">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i> Editar Empleado</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning py-2 small mb-3">
+                        <i class="bi bi-lock-fill me-1"></i> La <strong>Plaza</strong> y la <strong>Fecha de Contratación</strong> no son editables por seguridad.
+                    </div>
+                    
+                    <div class="row g-3">
+                        <div class="col-12"><h6 class="text-primary border-bottom pb-2">Información Laboral</h6></div>
+                        
+                        <div class="col-md-2">
+                            <label class="form-label fw-bold">Plaza <i class="bi bi-lock-fill text-muted"></i></label>
+                            <input type="text" id="ed_plaza" name="plaza_original" class="form-control bg-light fw-bold" readonly>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Nombre *</label>
+                            <input type="text" id="ed_nombre" name="nombre" class="form-control text-uppercase" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Paterno *</label>
+                            <input type="text" id="ed_paterno" name="paterno" class="form-control text-uppercase" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Materno</label>
+                            <input type="text" id="ed_materno" name="materno" class="form-control text-uppercase">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label">Dependencia</label>
+                            <select id="ed_dependencia" name="dependencia" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for d in dependencias %}<option value="{{ d.id_dependencia }}">{{ d.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Categoría</label>
+                            <select id="ed_categoria" name="categoria" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for c in categorias %}<option value="{{ c.id_categoria }}">{{ c.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label">Turno</label>
+                            <select id="ed_turno" name="turno" class="form-select">
+                                <option value="">-- --</option>
+                                <option value="MATUTINO">MATUTINO</option>
+                                <option value="VESPERTINO">VESPERTINO</option>
+                                <option value="MIXTO">MIXTO</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label fw-bold">Contratación <i class="bi bi-lock-fill text-muted"></i></label>
+                            <input type="date" id="ed_fecha" name="fecha_contratacion_disabled" class="form-control bg-light" readonly>
+                        </div>
+
+                        <div class="col-12 mt-4"><h6 class="text-primary border-bottom pb-2">Domicilio</h6></div>
+                        <div class="col-md-4"><label class="form-label">Calle</label><input type="text" id="ed_calle" name="calle" class="form-control text-uppercase"></div>
+                        <div class="col-md-2"><label class="form-label">Num. Ext</label><input type="text" id="ed_num_ext" name="num_ext" class="form-control"></div>
+                        <div class="col-md-2"><label class="form-label">Num. Int</label><input type="text" id="ed_num_int" name="num_int" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label">Colonia</label><input type="text" id="ed_colonia" name="colonia" class="form-control text-uppercase"></div>
+                        <div class="col-md-2"><label class="form-label">C.P.</label><input type="text" id="ed_cp" name="cp" class="form-control"></div>
+                        <div class="col-md-5">
+                            <label class="form-label">Estado</label>
+                            <select id="ed_estado" name="id_estado" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for e in estados %}<option value="{{ e.id_estado }}">{{ e.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">Municipio</label>
+                            <select id="ed_municipio" name="id_municipio" class="form-select">
+                                <option value="">-- Seleccionar --</option>
+                                {% for m in municipios %}<option value="{{ m.id_municipio }}">{{ m.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Actualizar Cambios</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function abrirEditar(emp) {
+        document.getElementById('ed_plaza').value = emp.id_plaza;
+        document.getElementById('ed_nombre').value = emp.nombre;
+        document.getElementById('ed_paterno').value = emp.paterno;
+        document.getElementById('ed_materno').value = emp.materno;
+        document.getElementById('ed_dependencia').value = emp.id_dependencia || "";
+        document.getElementById('ed_categoria').value = emp.id_categoria || "";
+        document.getElementById('ed_turno').value = emp.turno || "";
+        
+        document.getElementById('ed_calle').value = emp.calle || "";
+        document.getElementById('ed_num_ext').value = emp.num_ext || "";
+        document.getElementById('ed_num_int').value = emp.num_int || "";
+        document.getElementById('ed_colonia').value = emp.colonia || "";
+        document.getElementById('ed_cp').value = emp.cp || "";
+        document.getElementById('ed_estado').value = emp.id_estado || "";
+        document.getElementById('ed_municipio').value = emp.id_municipio || "";
+
+        if(emp.fecha_contratacion) {
+            let fechaStr = new Date(emp.fecha_contratacion).toISOString().split('T')[0];
+            document.getElementById('ed_fecha').value = fechaStr;
+        } else {
+            document.getElementById('ed_fecha').value = "";
+        }
+
+        var modal = new bootstrap.Modal(document.getElementById('modalEditar'));
+        modal.show();
+    }
+</script>
+{% endblock %}

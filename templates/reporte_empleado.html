@@ -1,0 +1,511 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+<style>
+    /* ... (TUS ESTILOS CSS SE MANTIENEN IGUAL) ... */
+    /* =========================================
+       ESTILOS WEB (PANTALLA)
+       ========================================= */
+    .card-profile { border-top: 4px solid #0d6efd; }
+    
+    .chart-container-center {
+        position: relative;
+        height: 250px;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .tr-mes-separator td {
+        background-color: #f8f9fa !important;
+        font-weight: bold;
+        text-transform: uppercase;
+        color: #0d6efd;
+        font-size: 0.85rem;
+        padding: 10px 15px;
+        text-align: left;
+    }
+
+    /* ESCONDER ELEMENTOS DE IMPRESIÓN EN WEB */
+    .solo-impresion {
+        position: fixed;
+        left: -9999px;
+        top: 0;
+        width: 279mm; 
+        height: 215mm;
+        z-index: -1;
+        overflow: hidden;
+        background: white;
+    }
+
+    /* =========================================
+       ESTILOS IMPRESIÓN (CALIBRADOS)
+       ========================================= */
+    @media print {
+        @page { 
+            size: letter landscape; 
+            margin: 5mm; /* Margen mínimo de seguridad para la impresora física */
+        }
+        
+        body { 
+            background: white !important; 
+            font-family: "Segoe UI", Arial, sans-serif !important;
+            font-size: 10pt;
+            color: #000;
+            margin: 0; 
+            padding: 0;
+            -webkit-print-color-adjust: exact; 
+            print-color-adjust: exact;
+            width: 100%;
+        }
+
+        /* Ocultar interfaz web */
+        .no-print, nav, header, footer, .btn, .input-group, .card-header button, .card-shadow { 
+            display: none !important; 
+        }
+        
+        /* Reset total de Cards */
+        .card { border: none !important; box-shadow: none !important; background: none !important; margin: 0 !important; }
+        .card-header { display: none !important; }
+        .card-body { padding: 0 !important; }
+
+        /* CONTENEDOR MAESTRO */
+        .solo-impresion {
+            position: relative !important;
+            left: 0 !important;
+            top: 0 !important;
+            /* Ancho seguro para evitar escalado automático */
+            width: 260mm !important; 
+            margin: 0 auto;
+            height: auto !important;
+            z-index: 9999 !important;
+            overflow: visible !important;
+            display: block !important;
+        }
+
+        /* --- PÁGINA 1: RESUMEN --- */
+        .print-page-1 {
+            /* Altura fija un poco menor a la hoja para evitar desbordes */
+            height: 195mm; 
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            page-break-after: always; /* Salto limpio */
+            overflow: hidden; /* Cortar si algo se pasa por un pixel */
+        }
+
+        /* Encabezado */
+        .header-oficial {
+            border-bottom: 3px solid #1a237e;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 20mm;
+            flex-shrink: 0; /* No encoger */
+        }
+        .header-logo { width: 60px; height: auto; }
+        .header-text { text-align: right; }
+        .header-title { font-size: 16pt; font-weight: 900; color: #1a237e; margin: 0; text-transform: uppercase; }
+        .header-sub { font-size: 9pt; color: #555; margin: 0; }
+
+        /* Top Section */
+        .top-section {
+            display: flex;
+            gap: 15px;
+            height: 50mm;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+        .info-box { width: 60%; border: 1px solid #000; display: flex; flex-direction: column; }
+        .ficha-row { display: flex; border-bottom: 1px solid #ccc; flex-grow: 1; align-items: center; }
+        .ficha-row:last-child { border-bottom: none; }
+        .ficha-label { width: 25%; background-color: #e0e0e0 !important; font-weight: bold; height: 100%; display: flex; align-items: center; padding-left: 8px; border-right: 1px solid #ccc; font-size: 9pt; }
+        .ficha-value { width: 75%; padding-left: 8px; font-weight: 500; font-size: 10pt; }
+        
+        .kpi-box { width: 40%; border: 2px solid #1a237e; background-color: #f4f4f4 !important; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; }
+
+        /* Bottom Section (Pastel) */
+        .bottom-section {
+            flex-grow: 1; /* Ocupar el resto de la hoja */
+            border: 1px solid #ddd;
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 0; /* Permite a flexbox manejar el overflow */
+        }
+        .chart-title-print { text-align: center; font-weight: bold; text-transform: uppercase; font-size: 12pt; color: #333; border-bottom: 2px solid #333; margin-bottom: 5px; display: inline-block; }
+        
+        .chart-container-print-big { 
+            position: relative; 
+            width: 70%; /* Ancho controlado */
+            height: 90%; 
+            margin: 0 auto; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+
+        /* --- PÁGINA 2: DETALLE --- */
+        .print-page-2 {
+            width: 100%;
+            height: auto;
+            display: block;
+            margin-top: 5mm;
+            page-break-inside: avoid; /* Tratar de mantener junto */
+        }
+
+        .chart-line-print {
+            height: 60mm !important; 
+            width: 100% !important;
+            margin-bottom: 20px;
+            border: 1px solid #eee;
+            padding: 5px;
+            page-break-inside: avoid;
+        }
+
+        /* Tabla */
+        table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+        th { background-color: #1a237e !important; color: white !important; padding: 5px; text-transform: uppercase;}
+        td { border-bottom: 1px solid #ddd; padding: 4px; }
+        .tr-mes-separator td { background-color: #e0e0e0 !important; color: #000 !important; font-weight: bold; border-top: 2px solid #000; border-bottom: 2px solid #000; padding-top: 6px; }
+    }
+</style>
+
+<div class="container-fluid mt-4">
+    
+    <div class="card shadow-sm mb-4 no-print">
+        <div class="card-body">
+            <h5 class="card-title text-primary fw-bold"><i class="bi bi-person-vcard"></i> Expediente Individual</h5>
+            
+            <input type="hidden" id="csrf_token_ajax" value="{{ csrf_token() }}">
+
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Número de Plaza:</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-hash"></i></span>
+                        <input type="number" id="txtPlaza" class="form-control" placeholder="Ej. 12345">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Desde:</label>
+                    <input type="date" id="fechaIni" class="form-control">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Hasta:</label>
+                    <input type="date" id="fechaFin" class="form-control">
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                    <button class="btn btn-primary w-100" onclick="buscarEmpleado()">
+                        <i class="bi bi-search"></i> Consultar
+                    </button>
+                    <button id="btnPrint" class="btn btn-dark w-100 d-none" onclick="window.print()">
+                        <i class="bi bi-printer"></i> Imprimir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="zonaResultados" style="display: none;">
+        
+        <div class="solo-impresion">
+            <div class="print-page-1">
+                <div class="header-oficial">
+                    <div><img src="{{ url_for('static', filename='img/unachlogo.png') }}" alt="UNACH" class="header-logo" onerror="this.style.display='none'"></div>
+                    <div class="header-text">
+                        <h1 class="header-title">Reporte de incidencias individuales</h1>
+                        <p class="header-sub">DIRECCIÓN DE PERSONAL Y PRESTACIONES SOCIALES</p>
+                        <p class="header-sub"><strong>Fecha de Emisión:</strong> <span id="fechaImpresion"></span></p>
+                    </div>
+                </div>
+
+                <div class="top-section">
+                    <div class="info-box">
+                        <div class="ficha-row"><div class="ficha-label">EMPLEADO:</div><div class="ficha-value"><span id="lblNombrePrint">---</span> (<span id="lblPlazaPrint">---</span>)</div></div>
+                        <div class="ficha-row"><div class="ficha-label">DEPENDENCIA:</div><div class="ficha-value" id="lblDepPrint">---</div></div>
+                        <div class="ficha-row"><div class="ficha-label">CATEGORÍA:</div><div class="ficha-value" id="lblCatPrint">---</div></div>
+                        <div class="ficha-row"><div class="ficha-label">PERIODO:</div><div class="ficha-value" id="lblPeriodoPrint">---</div></div>
+                    </div>
+                    <div class="kpi-box">
+                        <span style="font-size: 14pt; font-weight: bold; color: #333; margin-bottom: 5px;">TOTAL INCIDENCIAS</span>
+                        <span style="font-size: 60pt; font-weight: 900; color: #b71c1c; line-height: 1;" id="lblTotalPrint">0</span>
+                        <span style="font-size: 9pt; color: #666; margin-top: 5px;">REGISTRADAS EN EL PERIODO</span>
+                    </div>
+                </div>
+
+                <div class="bottom-section">
+                    <div class="chart-title-print">DISTRIBUCIÓN PORCENTUAL</div>
+                    <div class="chart-container-print-big">
+                        <canvas id="chartIncidencias"></canvas>
+                    </div>
+                </div>
+                
+            </div>
+
+            <div class="print-page-2">
+                <div style="border-bottom: 2px solid #ccc; margin-bottom: 20px;">
+                    <h4 style="margin:0; color:#555; text-transform:uppercase;">Detalle y Comportamiento Temporal</h4>
+                </div>
+
+                <div class="chart-title-print" style="margin-top: 10px;">TENDENCIA MENSUAL (PICOS)</div>
+                <div class="chart-line-print">
+                    <div style="width: 90%; height: 100%; margin: 0 auto; display: flex; justify-content: center; margin-top: 20px;">
+                        <canvas id="chartTendencia"></canvas>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <table class="table-print">
+                        <thead>
+                            <tr>
+                                <th style="width: 12%;">Fecha</th>
+                                <th style="width: 8%; text-align: center;">Cód</th>
+                                <th style="width: 30%;">Descripción</th>
+                                <th style="width: 50%;">Observaciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tablaHistorialPrint"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="no-print">
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <div class="card shadow-sm card-profile h-100" style="display: block !important;">
+                        <div class="card-body text-center" style="display: block !important; padding: 1rem !important;">
+                            <div class="mb-3"><i class="bi bi-person-circle display-1 text-secondary"></i></div>
+                            <h4 class="fw-bold mb-0" id="lblNombreWeb">---</h4>
+                            <p class="text-muted" id="lblPlazaWeb">---</p>
+                            <hr>
+                            <div class="text-start">
+                                <p class="mb-1"><strong>Dep:</strong> <span id="lblDepWeb">---</span></p>
+                                <p class="mb-1"><strong>Cat:</strong> <span id="lblCatWeb">---</span></p>
+                            </div>
+                            <div class="mt-4 bg-light p-3 rounded">
+                                <h1 class="display-4 fw-bold text-primary mb-0" id="lblTotal">0</h1>
+                                <small>TOTAL</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-8 mb-3">
+                    <div class="card shadow-sm h-100" style="display: block !important;">
+                        <div class="card-header bg-white fw-bold" style="display: block !important;">Distribución</div>
+                        <div class="card-body chart-container-center" style="display: flex !important; padding: 1rem !important;">
+                            <canvas id="chartIncidenciasWeb"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card shadow-sm" style="display: block !important;">
+                <div class="card-header bg-white fw-bold" style="display: block !important;">Historial</div>
+                <div class="card-body p-0" style="display: block !important; padding: 0 !important;">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light"><tr><th>Fecha</th><th>Cód</th><th>Descripción</th><th>Observaciones</th></tr></thead>
+                        <tbody id="tablaHistorialWeb"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    Chart.register(ChartDataLabels);
+
+    let chartPastelPrint = null;
+    let chartPastelWeb = null;
+    let chartLinea = null;
+
+    window.onload = function() {
+        const date = new Date();
+        document.getElementById('fechaIni').valueAsDate = new Date(date.getFullYear(), 0, 1);
+        document.getElementById('fechaFin').valueAsDate = new Date(date.getFullYear(), 11, 31);
+        document.getElementById('fechaImpresion').innerText = date.toLocaleDateString();
+    };
+
+    async function buscarEmpleado() {
+        const plaza = document.getElementById('txtPlaza').value;
+        const ini = document.getElementById('fechaIni').value;
+        const fin = document.getElementById('fechaFin').value;
+        
+        // 2. OBTENER EL TOKEN
+        const csrfToken = document.getElementById('csrf_token_ajax').value;
+
+        // Reset
+        document.getElementById('btnPrint').classList.add('d-none');
+
+        if(!plaza) { alert("Ingresa plaza"); return; }
+
+        try {
+            const res = await fetch('/reportes/api/stats_empleado', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken // 3. ENVIARLO EN CABECERAS
+                },
+                body: JSON.stringify({ plaza, fecha_inicio: ini, fecha_fin: fin })
+            });
+            const data = await res.json();
+            if (!data.success) { alert(data.error); return; }
+            mostrarDatos(data, ini, fin);
+        } catch (e) { console.error(e); }
+    }
+
+    // ... (RESTO DE FUNCIONES JS IGUAL QUE ANTES) ...
+    function mostrarDatos(data, ini, fin) {
+        document.getElementById('zonaResultados').style.display = 'block';
+        document.getElementById('btnPrint').classList.remove('d-none');
+
+        const p = data.perfil;
+        
+        // Datos Web
+        const setTxt = (id, val) => { const el = document.getElementById(id); if(el) el.innerText = val; };
+        setTxt('lblNombreWeb', `${p.nombre} ${p.paterno} ${p.materno||''}`);
+        setTxt('lblPlazaWeb', p.id_plaza);
+        setTxt('lblDepWeb', p.dependencia || '---');
+        setTxt('lblCatWeb', p.categoria || '---');
+
+        // Datos Print
+        setTxt('lblNombrePrint', `${p.nombre} ${p.paterno} ${p.materno||''}`);
+        setTxt('lblPlazaPrint', p.id_plaza);
+        setTxt('lblDepPrint', p.dependencia || '---');
+        setTxt('lblCatPrint', p.categoria || '---');
+        setTxt('lblPeriodoPrint', `${ini} AL ${fin}`);
+
+        const total = data.stats.reduce((sum, i) => sum + i.total, 0);
+        setTxt('lblTotal', total);
+        setTxt('lblTotalPrint', total);
+
+        renderizarGraficas(data.stats, data.timeline);
+        llenarTabla(data.historial, 'tablaHistorialPrint');
+        llenarTabla(data.historial, 'tablaHistorialWeb');
+    }
+
+    function renderizarGraficas(stats, timeline) {
+        // --- 1. PASTEL IMPRESIÓN ---
+        const ctxPrint = document.getElementById('chartIncidencias').getContext('2d');
+        if (chartPastelPrint) chartPastelPrint.destroy();
+        
+        chartPastelPrint = new Chart(ctxPrint, {
+            type: 'pie', 
+            data: {
+                labels: stats.map(x => x.codigo_incidencia),
+                datasets: [{
+                    data: stats.map(x => x.total),
+                    backgroundColor: ['#1a237e', '#b71c1c', '#f9a825', '#2e7d32', '#00838f', '#6a1b9a'],
+                    borderColor: '#fff',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false, 
+                animation: false,
+                layout: { padding: 10 },
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { size: 12 }, boxWidth: 15, padding: 20 } },
+                    datalabels: {
+                        color: '#fff',
+                        font: { weight: 'bold', size: 24 },
+                        formatter: (val) => val,
+                        textShadowBlur: 5, textShadowColor: '#000'
+                    }
+                }
+            }
+        });
+
+        // 2. PASTEL WEB
+        const ctxWeb = document.getElementById('chartIncidenciasWeb').getContext('2d');
+        if (chartPastelWeb) chartPastelWeb.destroy();
+        chartPastelWeb = new Chart(ctxWeb, {
+            type: 'doughnut',
+            data: {
+                labels: stats.map(x => x.codigo_incidencia),
+                datasets: [{
+                    data: stats.map(x => x.total),
+                    backgroundColor: ['#0d6efd', '#dc3545', '#ffc107', '#198754', '#6610f2'],
+                    borderWidth: 1
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+        });
+
+        // 3. LÍNEA TENDENCIA
+        const ctxLine = document.getElementById('chartTendencia').getContext('2d');
+        if (chartLinea) chartLinea.destroy();
+
+        chartLinea = new Chart(ctxLine, {
+            type: 'line',
+            data: {
+                labels: timeline.map(t => t.mes_anio),
+                datasets: [{
+                    label: 'Incidencias',
+                    data: timeline.map(t => t.total),
+                    borderColor: '#b71c1c',
+                    backgroundColor: 'rgba(183, 28, 28, 0.1)',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#b71c1c',
+                    pointRadius: 5,
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                animation: false,
+                plugins: { legend: { display: false }, datalabels: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+
+    function llenarTabla(historial, idTabla) {
+        const tbody = document.getElementById(idTabla);
+        if(!tbody) return;
+        tbody.innerHTML = '';
+        
+        if (historial.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-muted">Sin registros</td></tr>';
+            return;
+        }
+
+        let ultimoMes = '';
+        const meses = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+
+        historial.forEach(h => {
+            const parts = h.fecha_incidencia.split('-');
+            const mesNombre = meses[parseInt(parts[1])-1];
+            const claveMes = `${mesNombre} ${parts[0]}`;
+
+            if(claveMes !== ultimoMes) {
+                tbody.innerHTML += `<tr class="tr-mes-separator"><td colspan="4">${claveMes}</td></tr>`;
+                ultimoMes = claveMes;
+            }
+
+            let color = h.codigo_incidencia === 'F' ? 'text-danger fw-bold' : 'text-dark';
+            tbody.innerHTML += `
+                <tr>
+                    <td>${h.fecha_incidencia}</td>
+                    <td class="text-center fw-bold ${color}">${h.codigo_incidencia}</td>
+                    <td>${h.descripcion || ''}</td>
+                    <td class="text-muted small">${h.observaciones || ''}</td>
+                </tr>
+            `;
+        });
+    }
+</script>
+{% endblock %}

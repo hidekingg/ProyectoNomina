@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4" style="max-width: 900px;">
+    <div class="card shadow border-0">
+        <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+            <h4 class="mb-0"><i class="bi bi-person-lines-fill me-2"></i> Captura Individual</h4>
+            <span class="badge bg-light text-primary">Modo Seguro</span>
+        </div>
+        <div class="card-body p-4 bg-light">
+            
+            <form action="{{ url_for('main.captura_individual') }}" method="POST" id="formIncidencia">
+                
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <h6 class="text-primary fw-bold border-bottom pb-2 mb-3">1. Identificación del Empleado</h6>
+                <div class="row g-3 align-items-end mb-4">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">No. Plaza:</label>
+                        <div class="input-group">
+                            <input type="number" id="txtPlaza" name="plaza" class="form-control form-control-lg fw-bold" placeholder="Ej: 11281" required autofocus>
+                            <button type="button" class="btn btn-warning fw-bold" onclick="buscarEmpleado()" id="btnBuscar">
+                                <i class="bi bi-search"></i> Consultar
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-8">
+                        <div class="row g-2">
+                            <div class="col-md-12">
+                                <label class="small text-muted mb-0">Nombre del Empleado:</label>
+                                <input type="text" id="infoNombre" class="form-control bg-white fw-bold text-dark border-0 shadow-sm" readonly placeholder="---">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small text-muted mb-0">Categoría:</label>
+                                <input type="text" id="infoCategoria" class="form-control form-control-sm bg-white text-secondary border-0" readonly placeholder="---">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small text-muted mb-0">Dependencia:</label>
+                                <input type="text" id="infoDependencia" class="form-control form-control-sm bg-white text-secondary border-0" readonly placeholder="---">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="bloqueCaptura" style="opacity: 0.5; pointer-events: none;">
+                    <h6 class="text-primary fw-bold border-bottom pb-2 mb-3">2. Detalle de la Incidencia</h6>
+                    
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Fecha:</label>
+                            <input type="date" id="txtFecha" name="fecha" class="form-control campo-bloqueable" required disabled onchange="calcularPeriodo()">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Tipo de Incidencia:</label>
+                            <select name="codigo" class="form-select fw-bold text-primary campo-bloqueable" required disabled>
+                                <option value="" disabled selected>Seleccione...</option>
+                                {% for codigo, desc in codigos.items() %}
+                                    <option value="{{ codigo }}">{{ codigo }} - {{ desc }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small text-muted">Periodo (Calculado):</label>
+                            <input type="text" id="txtPeriodo" name="periodo" class="form-control campo-bloqueable fw-bold text-secondary" disabled>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-bold">Observaciones:</label>
+                            <textarea name="observaciones" class="form-control campo-bloqueable" rows="2" placeholder="Detalles adicionales..." disabled></textarea>
+                        </div>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="limpiarFormulario()">
+                            <i class="bi bi-arrow-counterclockwise"></i> Nueva Búsqueda
+                        </button>
+                        <button type="submit" class="btn btn-success fw-bold px-5 btn-lg campo-bloqueable" disabled>
+                            <i class="bi bi-save me-2"></i> GUARDAR
+                        </button>
+                    </div>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
+
+    // Inicializar fecha y periodo al cargar
+    document.addEventListener('DOMContentLoaded', () => {
+        const dateInput = document.getElementById('txtFecha');
+        if (!dateInput.value) {
+            dateInput.valueAsDate = new Date();
+        }
+        calcularPeriodo(); // Calcular el texto inicial
+    });
+
+    // Función para escribir el periodo automáticamente
+    function calcularPeriodo() {
+        const fechaVal = document.getElementById('txtFecha').value;
+        const periodoInput = document.getElementById('txtPeriodo');
+        
+        if (!fechaVal) return;
+
+        // Desglosar fecha sin problemas de zona horaria
+        const partes = fechaVal.split('-');
+        const anio = parseInt(partes[0]);
+        const mesIndex = parseInt(partes[1]) - 1;
+        const dia = parseInt(partes[2]);
+
+        const quincena = dia <= 15 ? "1RA" : "2DA";
+        const mesNombre = MESES[mesIndex];
+
+        // Escribir en el input
+        periodoInput.value = `${quincena} QUINCENA DE ${mesNombre} DE ${anio}`;
+    }
+
+    async function buscarEmpleado() {
+        const plaza = document.getElementById('txtPlaza').value;
+        const btnBuscar = document.getElementById('btnBuscar');
+        
+        if (!plaza) {
+            alert("Por favor ingrese un número de plaza.");
+            return;
+        }
+
+        btnBuscar.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+        btnBuscar.disabled = true;
+
+        try {
+            const response = await fetch(`/api/buscar_empleado/${plaza}`);
+            const data = await response.json();
+
+            if (data.encontrado) {
+                document.getElementById('infoNombre').value = data.nombre;
+                document.getElementById('infoCategoria').value = data.categoria;
+                document.getElementById('infoDependencia').value = data.dependencia;
+
+                desbloquearCampos();
+                
+                document.getElementById('txtPlaza').classList.add('is-valid');
+                document.getElementById('txtPlaza').readOnly = true; 
+                btnBuscar.className = "btn btn-success disabled";
+                btnBuscar.innerHTML = '<i class="bi bi-check-circle"></i> Encontrado';
+
+            } else {
+                alert("❌ " + (data.mensaje || "Empleado no encontrado"));
+                limpiarFormulario();
+            }
+
+        } catch (error) {
+            console.error(error);
+            alert("Error de conexión.");
+        } finally {
+            if (!document.getElementById('txtPlaza').readOnly) {
+                btnBuscar.innerHTML = '<i class="bi bi-search"></i> Consultar';
+                btnBuscar.disabled = false;
+            }
+        }
+    }
+
+    function desbloquearCampos() {
+        const bloque = document.getElementById('bloqueCaptura');
+        bloque.style.opacity = '1';
+        bloque.style.pointerEvents = 'auto';
+        
+        document.querySelectorAll('.campo-bloqueable').forEach(el => {
+            el.disabled = false;
+        });
+        
+        // Recalcular periodo por si acaso cambiaron la fecha mientras estaba bloqueado
+        calcularPeriodo();
+    }
+
+    function limpiarFormulario() {
+        document.getElementById('infoNombre').value = "";
+        document.getElementById('infoCategoria').value = "";
+        document.getElementById('infoDependencia').value = "";
+        
+        const bloque = document.getElementById('bloqueCaptura');
+        bloque.style.opacity = '0.5';
+        bloque.style.pointerEvents = 'none';
+        
+        document.querySelectorAll('.campo-bloqueable').forEach(el => {
+            el.disabled = true;
+        });
+
+        const txtPlaza = document.getElementById('txtPlaza');
+        txtPlaza.value = "";
+        txtPlaza.readOnly = false;
+        txtPlaza.classList.remove('is-valid');
+        txtPlaza.focus();
+
+        const btnBuscar = document.getElementById('btnBuscar');
+        btnBuscar.className = "btn btn-warning fw-bold";
+        btnBuscar.innerHTML = '<i class="bi bi-search"></i> Consultar';
+        btnBuscar.disabled = false;
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistema Nómina UNACH</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=League+Gothic&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/unachlogo.png') }}">
+    <style>
+        body { font-family: Arial, sans-serif; font-size: 14px; background-color: #f8f9fa; }
+        .sidebar { min-height: 100vh; background-color: #002b49; color: white; }
+        .sidebar a { color: rgba(255,255,255,0.8); text-decoration: none; padding: 10px 15px; display: block; border-radius: 5px; margin-bottom: 5px;}
+        .sidebar a:hover, .sidebar a.active { background-color: #d4af37; color: #002b49; font-weight: bold; }
+        .sidebar .submenu a { padding-left: 30px; font-size: 0.9em; }
+        .main-content { padding: 20px; }
+        h2 { font-family: 'League Gothic', sans-serif; letter-spacing: 1px; }
+        @media print { .sidebar, .navbar-top { display: none !important; } .main-content { width: 100%; padding: 0; } }
+    </style>
+</head>
+<body>
+
+    <div class="d-flex">
+        <div class="sidebar p-3 d-flex flex-column flex-shrink-0" style="width: 280px;">
+            <a href="/" class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-white text-decoration-none">
+                <img src="{{ url_for('static', filename='img/unachlogo.png') }}" width="40" class="me-2 bg-white rounded-circle p-1">
+                <span class="fs-4 fw-bold" style="font-family: 'League Gothic'; letter-spacing: 1px;">SISTEMA NÓMINA</span>
+            </a>
+            <hr>
+            
+            <div class="mb-3 p-2 bg-light bg-opacity-10 rounded text-center">
+                <small class="text-uppercase text-warning fw-bold">{{ session.get('rol', 'Invitado') }}</small><br>
+                <strong>{{ session.get('nombre_completo', 'Usuario') }}</strong>
+            </div>
+
+            <ul class="nav nav-pills flex-column mb-auto">
+                <li class="nav-item">
+                    <div class="text-white-50 small text-uppercase fw-bold mt-2 mb-1">Operaciones</div>
+                </li>
+                <li>
+                    <a href="{{ url_for('main.index') }}" class="{{ 'active' if request.endpoint == 'main.index' else '' }}">
+                        <i class="bi bi-file-earmark-spreadsheet me-2"></i> Captura por Lote
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('main.captura_individual') }}" class="{{ 'active' if request.endpoint == 'main.captura_individual' else '' }}">
+                        <i class="bi bi-person-plus-fill me-2"></i> Captura Individual
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ url_for('reportes.index') }}" class="{{ 'active' if request.endpoint == 'reportes.index' else '' }}">
+                        <i class="bi bi-bar-chart-line-fill me-2"></i> Reportes
+                    </a>
+                </li>
+                
+                <li>
+                    <a href="{{ url_for('reportes.individual') }}" class="{{ 'active' if request.endpoint == 'reportes.individual' else '' }}">
+                        <i class="bi bi-person me-2"></i> Reporte Individual
+                    </a>
+                </li>
+
+                {% if session.get('id_rol') == 1 %} 
+    
+                    <li class="nav-item">
+                        <div class="text-white-50 small text-uppercase fw-bold mt-3 mb-1">Administración</div>
+                    </li>
+                    
+                    <li>
+                        <a href="#adminSubmenu" data-bs-toggle="collapse" class="d-flex justify-content-between align-items-center">
+                            <span><i class="bi bi-gear-fill me-2"></i> Catálogos & Datos</span>
+                            <i class="bi bi-chevron-down small"></i>
+                        </a>
+                        <div class="collapse submenu {{ 'show' if 'admin.' in request.endpoint else '' }}" id="adminSubmenu">
+                            <a href="{{ url_for('admin.auditorias') }}">Verificar Auditorías</a>
+                            <a href="{{ url_for('admin.empleados') }}">Administrar Empleados</a>
+                            <a href="{{ url_for('admin.categorias') }}">Cat. Categorías</a>
+                            <a href="{{ url_for('admin.dependencias') }}">Dependencias</a>
+                            <a href="{{ url_for('admin.dep_nomina') }}">Dep. Nómina</a>
+                            <a href="{{ url_for('admin.reglas') }}">Cat. Reglas</a>
+                            <a href="{{ url_for('admin.incidencias') }}">Tipos Incidencias</a>
+                            <a href="{{ url_for('admin.antiguedad') }}">Reglas Antigüedad</a>
+                            <a href="{{ url_for('admin.historial') }}">Historial Incidencias</a>
+                        </div>
+                    </li>
+
+                {% endif %}
+            </ul>
+            <hr>
+            <a href="{{ url_for('main.logout') }}" class="btn btn-outline-light w-100">
+                <i class="bi bi-box-arrow-left me-2"></i> Cerrar Sesión
+            </a>
+        </div>
+
+        <div class="main-content w-100">
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-info alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container text-center mt-5">
+    <h1 class="display-1 text-muted fw-bold">{{ codigo }}</h1>
+    <h3 class="mb-4">{{ mensaje }}</h3>
+    <p>Lo sentimos, ha ocurrido un problema o no tienes permisos.</p>
+    <a href="{{ url_for('main.index') }}" class="btn btn-primary">Volver al Inicio</a>
+</div>
+{% endblock %}

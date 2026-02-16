@@ -1,0 +1,503 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+<style>
+    /* ... (TUS ESTILOS CSS SE MANTIENEN IGUAL) ... */
+    /* === ESTILOS PANTALLA (WEB) === */
+    #seccion-impresion {
+        position: fixed;
+        left: -9999px;
+        top: 0;
+        width: 279mm; 
+        z-index: -1;
+        background: white;
+    }
+
+    .chart-container-web {
+        position: relative;
+        height: 250px;
+        width: 100%;
+    }
+    
+    .chart-container-web-large {
+        position: relative;
+        height: 350px;
+        width: 100%;
+    }
+
+    /* === ESTILOS IMPRESIÓN === */
+    @media print {
+        @page {
+            size: letter landscape;
+            margin: 0;
+        }
+
+        #seccion-web, .sidebar, nav, header, footer, .btn, .navbar, .alert {
+            display: none !important;
+        }
+
+        #seccion-impresion {
+            position: relative !important;
+            left: 0 !important;
+            top: 0 !important;
+            z-index: 9999 !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        body {
+            font-family: "Segoe UI", Arial, sans-serif !important;
+            background-color: #fff !important;
+            color: #000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            font-size: 11pt;
+        }
+
+        /* --- ESTRUCTURA DE PÁGINA --- */
+        .hoja-impresion {
+            width: 279mm;  
+            height: 215mm; 
+            position: relative;
+            page-break-after: always;
+            padding: 15mm;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .header-oficial {
+            border-bottom: 3px solid #1a237e;
+            margin-bottom: 10mm;
+            width: 100%;
+        }
+        
+        .titulo-seccion {
+            background-color: #1a237e;
+            color: white;
+            font-weight: bold;
+            text-transform: uppercase;
+            padding: 8px;
+            text-align: center;
+            font-size: 14pt;
+            border-bottom: 2px solid #000;
+            margin-bottom: 5mm; 
+        }
+
+        .tabla-print {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10pt;
+        }
+        .tabla-print th {
+            background-color: #e0e0e0 !important;
+            border: 1px solid #000;
+            padding: 6px;
+            text-align: center;
+        }
+        .tabla-print td {
+            border: 1px solid #000;
+            padding: 6px;
+        }
+
+        .footer-page {
+            position: absolute;
+            bottom: 10mm;
+            left: 15mm;
+            width: 249mm;
+            border-top: 1px solid #999;
+            padding-top: 5px;
+            text-align: center;
+            font-size: 9pt;
+            color: #555;
+            background-color: #fff;
+            z-index: 10;
+        }
+    }
+</style>
+
+<div class="container-fluid" id="seccion-web">
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-3">
+        <div>
+            <h2 class="text-primary fw-bold"><i class="bi bi-bar-chart-fill me-2"></i> Reporte de Incidencias</h2>
+            <p class="text-muted mb-0">Tablero de control y generación de documentos.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button class="btn btn-dark" onclick="window.print()"><i class="bi bi-printer-fill"></i> Imprimir Reporte</button>
+            <button class="btn btn-success" onclick="document.getElementById('btnSubmitExcel').click()"><i class="bi bi-file-earmark-excel"></i> Exportar Excel</button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4 bg-light border-0">
+        <div class="card-body">
+            
+            <form id="formFiltros" class="row g-3 align-items-end">
+                <input type="hidden" name="csrf_token" id="csrf_token_ajax" value="{{ csrf_token() }}">
+
+                <div class="col-md-3">
+                    <label class="form-label fw-bold small">Dependencia:</label>
+                    <select id="selDependencia" name="dependencia" class="form-select">
+                        <option value="">-- Todas las Dependencias --</option>
+                        {% for d in dependencias %}
+                        <option value="{{ d.id_dependencia }}">{{ d.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small">Periodo Rápido:</label>
+                    <select id="selPeriodo" class="form-select" onchange="aplicarPeriodo(this.value)">
+                        <option value="mes_actual" selected>Mes Actual</option>
+                        <option value="q1">Quincena 1</option>
+                        <option value="q2">Quincena 2</option>
+                        <option value="anio">Año Actual</option>
+                        <option value="custom">Personalizado</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small">Desde:</label>
+                    <input type="date" id="fechaInicio" name="fecha_inicio" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small">Hasta:</label>
+                    <input type="date" id="fechaFin" name="fecha_fin" class="form-control">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-bold small">Tipo:</label>
+                    <select id="selTipo" name="tipo_incidencia" class="form-select">
+                        <option value="">-- Todas --</option>
+                        {% for t in tipos %}
+                        <option value="{{ t.codigo_incidencia }}">{{ t.codigo_incidencia }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <button type="button" class="btn btn-primary w-100" onclick="generarReporte()">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </div>
+            </form>
+
+            <form action="{{ url_for('reportes.exportar_excel') }}" method="POST" target="_blank" class="d-none">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <input type="hidden" name="dependencia" id="excelDep">
+                <input type="hidden" name="fecha_inicio" id="excelIni">
+                <input type="hidden" name="fecha_fin" id="excelFin">
+                <button type="submit" id="btnSubmitExcel"></button>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white h-100 shadow-sm border-0">
+                <div class="card-body text-center d-flex flex-column justify-content-center">
+                    <h6 class="opacity-75 text-uppercase">Total Incidencias</h6>
+                    <h1 class="display-3 fw-bold mb-0" id="kpiTotalWeb">0</h1>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-5">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-header bg-white fw-bold text-uppercase">Distribución</div>
+                <div class="card-body">
+                    <div class="chart-container-web"><canvas id="chartWebPastel"></canvas></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-header bg-white fw-bold text-danger text-uppercase">Top 5 Reincidencia</div>
+                <div class="list-group list-group-flush" id="listaTopWeb"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-bold text-uppercase">Evolución Temporal</div>
+                <div class="card-body">
+                    <div class="chart-container-web-large"><canvas id="chartWebLinea"></canvas></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="seccion-impresion">
+    <div class="hoja-impresion">
+        <table class="header-oficial">
+            <tr>
+                <td style="width: 20%; padding-bottom: 10px;">
+                    <img src="{{ url_for('static', filename='img/unachlogo.png') }}" alt="Logo" style="max-height: 90px;">
+                </td>
+                <td style="text-align: center;">
+                    <h2 style="margin:0; font-weight:1200; font-size:40px; color:#1a237e;">UNIVERSIDAD AUTÓNOMA DE CHIAPAS</h2>
+                    <h4 style="margin:5px 0 0 0; font-size:17px; color:#333;">DIRECCIÓN DE PERSONAL Y PRESTACIONES SOCIALES</h4>
+                    <h3 style="margin:10px 0 0 0; text-transform:uppercase; font-weight:900; font-size:20px;">Reporte de Incidencias</h3>
+                </td>
+                <td style="width: 20%; text-align: right; vertical-align: top; font-size: 10pt;">
+                    <b>Fecha:</b> <span id="printFecha"></span><br>
+                    <b>Folio:</b> <span id="printFolio" style="color:#d32f2f;"></span>
+                </td>
+            </tr>
+        </table>
+
+        <div style="background:#f4f4f4; border:1px solid #999; padding:15px; margin-bottom:40px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:10px; border-bottom:1px solid #ccc; padding-bottom:5px;">
+                <strong>PARÁMETROS DEL REPORTE</strong>
+            </div>
+            <table style="width:100%; font-size:11pt;">
+                <tr><td style="width:15%; font-weight:bold;">DEPENDENCIA:</td><td style="width:85%;" id="printDep">TODAS</td></tr>
+                <tr><td style="font-weight:bold;">PERIODO:</td><td id="printPeriodo">---</td></tr>
+                <tr><td style="font-weight:bold;">FILTRO TIPO:</td><td id="printTipo">TODOS</td></tr>
+            </table>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:center; height: 80mm; flex-direction:column;">
+            <h2 style="color:#555; text-transform:uppercase; margin-bottom:10px; font-size: 18pt;">Total de Incidencias Registradas</h2>
+            <div style="font-size: 8rem; color:#1a237e; font-weight:900; line-height:1;" id="kpiTotalPrint">0</div>
+            <div style="margin-top:10px; color:#777; font-style:italic;">En el periodo seleccionado</div>
+        </div>
+
+        <div class="footer-page">Página 1 de 3 - Portada</div>
+    </div>
+
+    <div class="hoja-impresion">
+        <div class="titulo-seccion">DISTRIBUCIÓN PORCENTUAL POR TIPO DE INCIDENCIA</div>
+        <div style="display:flex; justify-content:center; align-items:center; height: 140mm; width: 100%;">
+            <div style="width: 70%; height: 100%;">
+                <canvas id="chartPrintPastel"></canvas>
+            </div>
+        </div>
+        <div class="footer-page">Página 2 de 3 - Análisis de Distribución</div>
+    </div>
+
+    <div class="hoja-impresion">
+        <div class="titulo-seccion">DETALLES Y TENDENCIAS</div>
+
+        <div style="width: 100%; margin-top: 10px;">
+            <h4 style="margin:0 0 10px 0; color:#000; text-align:center; font-weight:bold; border-bottom:2px solid #000; font-size:12pt;">
+                COMPORTAMIENTO TEMPORAL (EVOLUCIÓN DIARIA)
+            </h4>
+            
+            <div style="display: flex; justify-content: center; width: 90%;">
+                <div style="width: 90%; height: 65mm; position: relative; justify-content: center;">
+                    <canvas id="chartPrintLinea"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 20px; margin-bottom: 20px; height: 75mm; margin-top: 40px;">
+            
+            <div style="width: 50%;">
+                <h4 style="margin:0 0 10px 0; color:#b71c1c; text-align:center; font-weight:bold; border-bottom:2px solid #b71c1c; font-size:12pt;">
+                    MAYOR REINCIDENCIA (TOP 5)
+                </h4>
+                <table class="tabla-print">
+                    <thead>
+                        <tr>
+                            <th>PLAZA</th>
+                            <th>EMPLEADO</th>
+                            <th>TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablaTopPrint"></tbody>
+                </table>
+            </div>
+
+            <div style="width: 50%;">
+                <h4 style="margin:0 0 10px 0; color:#424242; text-align:center; font-weight:bold; border-bottom:2px solid #424242; font-size:12pt;">
+                    OBSERVACIONES / FIRMAS
+                </h4>
+                <div style="height: 60mm; border: 1px dashed #999; padding: 10px;"></div>
+            </div>
+        </div>
+
+        <div class="footer-page">Página 3 de 3 - Detalles Estadísticos</div>
+    </div>
+</div>
+
+<script>
+    Chart.register(ChartDataLabels);
+
+    let webChartPastel = null;
+    let webChartLinea = null;
+    let printChartPastel = null;
+    let printChartLinea = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        aplicarPeriodo('mes_actual');
+        generarReporte();
+    });
+
+    // ... (función aplicarPeriodo se mantiene igual) ...
+    function aplicarPeriodo(tipo) {
+        const hoy = new Date();
+        const y = hoy.getFullYear();
+        const m = hoy.getMonth();
+        let ini, fin;
+
+        if (tipo === 'mes_actual') {
+            ini = new Date(y, m, 1);
+            fin = new Date(y, m + 1, 0);
+        } else if (tipo === 'q1') {
+            ini = new Date(y, m, 1);
+            fin = new Date(y, m, 15);
+        } else if (tipo === 'q2') {
+            ini = new Date(y, m, 16);
+            fin = new Date(y, m + 1, 0);
+        } else if (tipo === 'anio') {
+            ini = new Date(y, 0, 1);
+            fin = new Date(y, 11, 31);
+        }
+
+        if (tipo !== 'custom') {
+            document.getElementById('fechaInicio').valueAsDate = ini;
+            document.getElementById('fechaFin').valueAsDate = fin;
+        }
+    }
+
+    async function generarReporte() {
+        const dep = document.getElementById('selDependencia').value;
+        const ini = document.getElementById('fechaInicio').value;
+        const fin = document.getElementById('fechaFin').value;
+        const tipo = document.getElementById('selTipo').value;
+        
+        // Obtenemos el token CSRF que pusimos en el HTML
+        const csrfToken = document.getElementById('csrf_token_ajax').value;
+
+        document.getElementById('excelDep').value = dep;
+        document.getElementById('excelIni').value = ini;
+        document.getElementById('excelFin').value = fin;
+
+        // ... (Lógica de textos de impresión igual) ...
+        const txtDep = document.getElementById('selDependencia').selectedOptions[0].text;
+        const txtTipo = document.getElementById('selTipo').selectedOptions[0].text;
+        
+        document.getElementById('printDep').innerText = txtDep.includes("--") ? "TODAS LAS DEPENDENCIAS" : txtDep;
+        document.getElementById('printPeriodo').innerText = `${ini} AL ${fin}`;
+        document.getElementById('printTipo').innerText = txtTipo.includes("--") ? "TODAS" : txtTipo;
+        
+        const folio = Math.floor(Math.random() * 1000000);
+        document.getElementById('printFolio').innerText = folio;
+        document.getElementById('printFecha').innerText = new Date().toLocaleDateString('es-MX', {weekday:'long', year:'numeric', month:'long', day:'numeric'}).toUpperCase();
+
+        try {
+            const response = await fetch('/reportes/api/stats', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken // <--- ¡AQUÍ ENVIAMOS EL TOKEN AL SERVIDOR!
+                },
+                body: JSON.stringify({
+                    dependencia: dep, fecha_inicio: ini, fecha_fin: fin, tipo_incidencia: tipo
+                })
+            });
+            const data = await response.json();
+            if(data.success) {
+                actualizarWeb(data);
+                actualizarImpresion(data);
+            }
+        } catch (e) { console.error(e); }
+    }
+
+    // ... (funciones actualizarWeb y actualizarImpresion se mantienen igual) ...
+    function actualizarWeb(data) {
+        document.getElementById('kpiTotalWeb').innerText = data.general.reduce((sum, item) => sum + item.total, 0);
+
+        const lista = document.getElementById('listaTopWeb');
+        lista.innerHTML = '';
+        data.top_empleados.forEach(emp => {
+            lista.innerHTML += `<div class="list-group-item d-flex justify-content-between">
+                <div><small class="fw-bold">${emp.id_plaza}</small> ${emp.nombre} ${emp.paterno||''}</div>
+                <span class="badge bg-danger rounded-pill">${emp.total}</span>
+            </div>`;
+        });
+
+        if (webChartPastel) webChartPastel.destroy();
+        webChartPastel = new Chart(document.getElementById('chartWebPastel'), {
+            type: 'doughnut',
+            data: {
+                labels: data.general.map(x => x.codigo_incidencia),
+                datasets: [{
+                    data: data.general.map(x => x.total),
+                    backgroundColor: ['#0d6efd', '#dc3545', '#ffc107', '#198754', '#6610f2']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' }, datalabels: { display: false } } }
+        });
+
+        if (webChartLinea) webChartLinea.destroy();
+        webChartLinea = new Chart(document.getElementById('chartWebLinea'), {
+            type: 'line',
+            data: {
+                labels: data.timeline.map(x => x.fecha),
+                datasets: [{
+                    label: 'Incidencias', data: data.timeline.map(x => x.total),
+                    borderColor: '#0d6efd', backgroundColor: 'rgba(13, 110, 253, 0.1)', fill: true, tension: 0.3
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+
+    function actualizarImpresion(data) {
+        document.getElementById('kpiTotalPrint').innerText = data.general.reduce((sum, item) => sum + item.total, 0);
+
+        if (printChartPastel) printChartPastel.destroy();
+        printChartPastel = new Chart(document.getElementById('chartPrintPastel'), {
+            type: 'pie',
+            data: {
+                labels: data.general.map(x => x.codigo_incidencia),
+                datasets: [{
+                    data: data.general.map(x => x.total),
+                    backgroundColor: ['#1a237e', '#b71c1c', '#f9a825', '#1b5e20', '#006064', '#4a148c', '#bf360c'],
+                    borderColor: '#fff', borderWidth: 2
+                }]
+            },
+            options: { 
+                responsive: true, maintainAspectRatio: false,
+                layout: { padding: 20 },
+                plugins: { 
+                    legend: { position: 'right', labels: { font: { size: 16 } } },
+                    datalabels: {
+                        color: '#fff', font: { weight: 'bold', size: 18 },
+                        formatter: (val) => val > 0 ? val : '',
+                        textShadowBlur: 3, textShadowColor: '#000'
+                    }
+                }
+            }
+        });
+
+        const tbody = document.getElementById('tablaTopPrint');
+        tbody.innerHTML = '';
+        if(data.top_empleados.length === 0) tbody.innerHTML = '<tr><td colspan="3" class="text-center">---</td></tr>';
+        data.top_empleados.forEach(emp => {
+            tbody.innerHTML += `<tr><td style="text-align:center; font-weight:bold;">${emp.id_plaza}</td><td>${emp.nombre} ${emp.paterno||''}</td><td style="text-align:center; font-weight:bold; color:#b71c1c;">${emp.total}</td></tr>`;
+        });
+
+        if (printChartLinea) printChartLinea.destroy();
+        printChartLinea = new Chart(document.getElementById('chartPrintLinea'), {
+            type: 'line',
+            data: {
+                labels: data.timeline.map(x => x.fecha),
+                datasets: [{
+                    label: 'Incidencias', data: data.timeline.map(x => x.total),
+                    borderColor: '#000', backgroundColor: 'rgba(0,0,0,0.05)', borderWidth: 2, pointBackgroundColor: '#000', fill: true, tension: 0
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { color: '#000', precision: 0 }, grid: { color: '#ccc'} }, x: { ticks: { color: '#000' }, grid: { display: false } } },
+                plugins: { legend: { display: false }, datalabels: { display: false } }
+            }
+        });
+    }
+</script>
+{% endblock %}
